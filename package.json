@@ -3,6 +3,10 @@
     "version": "0.0.0",
     "description": "Create a new Mimar application: npm create mimar@latest",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/mimarjs/create-mimar.git"
+    },
     "type": "module",
     "engines": {
         "node": ">=26.14.0"
