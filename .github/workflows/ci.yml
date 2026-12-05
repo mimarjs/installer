@@ -1,0 +1,136 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    check:
+        name: Check (${{ matrix.os }})
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, macos-latest, windows-latest]
+        steps:
+            - uses: actions/checkout@v5
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: "26.x"
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm check
+            - run: pnpm build
+            - run: pnpm test
+
+    # An application made by the packed installer, run as each package manager runs a create package, from the starter's
+    # main branch and the framework's main branch packed as npm would publish it. Yarn 1 has no dlx, so it is chosen
+    # with --pm.
+    create:
+        name: Create with ${{ matrix.pm }} (${{ matrix.os }})
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, macos-latest, windows-latest]
+                pm: [npm, pnpm, yarn, bun]
+                include:
+                    - os: ubuntu-latest
+                      pm: yarn1
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  path: installer
+            - uses: actions/checkout@v5
+              with:
+                  repository: mimarjs/framework
+                  path: framework
+            - uses: actions/checkout@v5
+              with:
+                  repository: mimarjs/mimar
+                  path: starter
+            - uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: installer/package.json
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: "26.x"
+            # Node 26 has no Corepack: Yarn 4 comes from npm. Yarn 1 is the one the runner images carry.
+            - if: matrix.pm == 'yarn'
+              run: npm install --global --force @yarnpkg/cli-dist@4
+            - if: matrix.pm == 'yarn1'
+              run: npm install --global --force yarn@1
+            - if: matrix.pm == 'bun'
+              uses: oven-sh/setup-bun@v2
+            - name: Pack the framework, the starter and the installer
+              run: |
+                  (cd framework && pnpm install --frozen-lockfile && pnpm build && pnpm pack --pack-destination ..)
+                  git -C starter archive --prefix=mimar/ --output ../starter.tar.gz HEAD
+                  (cd installer && pnpm install --frozen-lockfile && pnpm pack --pack-destination ..)
+                  git config --global user.name "CI"
+                  git config --global user.email "ci@example.com"
+            - name: Create the application
+              run: |
+                  here=$(pwd -W 2>/dev/null || pwd)
+                  installer="$here/$(ls create-mimar-*.tgz)"
+                  flags="--from starter.tar.gz --mimar $(ls mimar-*.tgz) --no-interaction"
+                  case "${{ matrix.pm }}" in
+                      npm) npm exec --yes --package="$installer" -- create-mimar my-app $flags ;;
+                      pnpm) pnpm --package="$installer" dlx create-mimar my-app $flags ;;
+                      yarn) yarn dlx -p "create-mimar@file:$installer" create-mimar my-app $flags ;;
+                      yarn1) node installer/bin/create-mimar.js my-app --pm yarn $flags ;;
+                      bun) bunx --package "$installer" create-mimar my-app $flags ;;
+                  esac
+            - name: Check, test and build it
+              working-directory: my-app
+              run: |
+                  pm=${{ matrix.pm }}
+                  pm=${pm%1}
+                  $pm run check
+                  $pm run test
+                  $pm run build
+                  git log --format=%s | grep -qx "Create the application"
+                  git ls-files | grep -E "^(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock)$"
+                  test ! -e .github
+
+    # The real download: the starter's main branch from GitHub.
+    github:
+        name: Create from GitHub (main branch)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  path: installer
+            - uses: actions/checkout@v5
+              with:
+                  repository: mimarjs/framework
+                  path: framework
+            - uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: installer/package.json
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: "26.x"
+            - name: Create the application
+              run: |
+                  (cd framework && pnpm install --frozen-lockfile && pnpm build && pnpm pack --pack-destination ..)
+                  (cd installer && pnpm install --frozen-lockfile && pnpm build)
+                  node installer/bin/create-mimar.js my-app --dev --mimar "$(ls mimar-*.tgz)" --no-git --no-interaction
+            - name: Test it
+              working-directory: my-app
+              run: |
+                  npm test
+                  test ! -e .github

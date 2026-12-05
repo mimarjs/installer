@@ -1,16 +1,57 @@
 # Mimar installer
 
-The installer for [Mimar](https://github.com/mimarjs/framework), published on npm as `create-mimar`. It creates a new application from the skeleton in [mimarjs/mimar](https://github.com/mimarjs/mimar):
+The installer for [Mimar](https://github.com/mimarjs/framework), published on npm as `create-mimar`. It creates a new application from the latest release of the starter, [mimarjs/mimar](https://github.com/mimarjs/mimar):
 
 ```bash
 npm create mimar@latest my-app
 ```
 
-`pnpm create mimar my-app`, `yarn create mimar my-app` and `bun create mimar my-app` do the same: each package manager turns `create mimar` into the package `create-mimar`.
+`pnpm create mimar my-app`, `yarn create mimar my-app` and `bun create mimar my-app` do the same, and the application is installed with the package manager that ran the installer. It needs Node.js 26.14 or newer.
 
-> **Status: pre-alpha.** Until Mimar's first alpha the installer only says that it is not available yet.
+> **Status: pre-alpha.** Nothing is published to npm yet, and the starter has no release until Mimar's first alpha.
 
-The installer is versioned on its own, apart from the `mimar` package: it only copies the skeleton, and the application then depends on the version of `mimar` that the skeleton names. Once an application exists, its own `mimar` command (from the `mimar` package) does the rest.
+## What it does
+
+1. Asks for the folder and the database, unless the flags give them.
+2. Downloads the archive of the starter's latest GitHub release and unpacks it into the new folder, which must not exist or must be empty.
+3. Writes `.env` from `.env.example`: the application's name (from the folder: `my-app` is `My App`), a new `APP_KEY`, and for PostgreSQL, MySQL or MariaDB a `DATABASE_URL` for a server on this machine. `.env.example` gets the name and the database too.
+4. Installs the dependencies. With Yarn 2 or later the application gets `node_modules` (`nodeLinker: node-modules`).
+5. Runs the migrations: always for SQLite, and for a database server when asked (the database must exist).
+6. Makes a Git repository with a first commit, unless the folder is inside a repository already.
+7. Prints what to run next.
+
+A step that fails on your machine (a package manager that is not installed, a database server that is not running, Git without your name) does not undo the others: the installer says what to run by hand.
+
+## Flags
+
+| Flag                        | Does                                                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--db <name>`               | `sqlite` (the default), `pgsql`, `mysql` or `mariadb`                                                      |
+| `--pm <name>`               | Install with `npm`, `pnpm`, `yarn` or `bun` instead of the package manager that ran the installer          |
+| `--starter <name>`          | The starter: `react`, the only one for now                                                                 |
+| `--no-install`              | Leave the dependencies uninstalled, and so the migrations unrun                                            |
+| `--migrate`, `--no-migrate` | Run the migrations, or not, whatever the database                                                          |
+| `--no-git`                  | Make no Git repository                                                                                     |
+| `--no-interaction`          | Ask nothing: every question takes its default. Without a terminal nothing is asked either.                 |
+| `--dev`                     | Start from the starter's main branch instead of its latest release                                         |
+| `--from <file>`             | A starter archive on this machine, as `git archive --prefix=mimar/ --output starter.tar.gz HEAD` writes it |
+| `--mimar <spec>`            | The `mimar` dependency to install: a version, or a packed framework (`mimar-0.0.1.tgz`)                    |
+
+With npm, flags go after `--`: `npm create mimar@latest my-app -- --db pgsql`.
+
+The installer is versioned on its own, apart from the `mimar` package: it only copies the starter, and the application then depends on the version of `mimar` that the starter names. Once an application exists, its own `mimar` command does the rest.
+
+## Developing
+
+```bash
+pnpm install
+pnpm check
+pnpm test
+pnpm build
+node bin/create-mimar.js my-app --from ../starter.tar.gz --mimar ../mimar-0.0.0.tgz
+```
+
+CI makes an application with each package manager on Linux, macOS and Windows from the starter's and the framework's main branches, then checks, tests and builds it.
 
 ## License
 
