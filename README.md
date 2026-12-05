@@ -3,10 +3,10 @@
 The installer for [Mimar](https://github.com/mimarjs/framework), published on npm as `create-mimar`. It creates a new application from the latest release of the starter, [mimarjs/mimar](https://github.com/mimarjs/mimar):
 
 ```bash
-npm create mimar@latest my-app
+npx create-mimar@latest my-app
 ```
 
-`pnpm create mimar my-app`, `yarn create mimar my-app` and `bun create mimar my-app` do the same, and the application is installed with the package manager that ran the installer. It needs Node.js 26.14 or newer.
+`npm create mimar@latest my-app` does the same. So do `pnpm create mimar my-app`, `yarn create mimar my-app` and `bun create mimar my-app`, and the application is installed with the package manager that ran the installer. It needs Node.js 26.14 or newer.
 
 > **Status: alpha.** Releases are 0.0.x, like Mimar's, and the installer's flags may change between them.
 
@@ -37,7 +37,7 @@ A step that fails on your machine (a package manager that is not installed, a da
 | `--from <file>`             | A starter archive on this machine, as `git archive --prefix=mimar/ --output starter.tar.gz HEAD` writes it |
 | `--mimar <spec>`            | The `mimar` dependency to install: a version, or a packed framework (`mimar-0.0.1.tgz`)                    |
 
-With npm, flags go after `--`: `npm create mimar@latest my-app -- --db pgsql`.
+Flags follow the folder: `npx create-mimar@latest my-app --db pgsql`. With `npm create` they go after `--`: `npm create mimar@latest my-app -- --db pgsql`.
 
 The installer is versioned on its own, apart from the `mimar` package: it only copies the starter, and the application then depends on the version of `mimar` that the starter names. Once an application exists, its own `mimar` command does the rest.
 
