@@ -8,7 +8,7 @@ npm create mimar@latest my-app
 
 `pnpm create mimar my-app`, `yarn create mimar my-app` and `bun create mimar my-app` do the same, and the application is installed with the package manager that ran the installer. It needs Node.js 26.14 or newer.
 
-> **Status: pre-alpha.** Nothing is published to npm yet, and the starter has no release until Mimar's first alpha.
+> **Status: alpha.** Releases are 0.0.x, like Mimar's, and the installer's flags may change between them.
 
 ## What it does
 
