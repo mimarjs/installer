@@ -191,7 +191,7 @@ describe('create-mimar', () => {
             '_shop',
             '"_shop" cannot name the application: use letters, digits, dashes, dots and underscores, starting with a letter or a digit.',
         )
-        await refusal('', 'Name a folder for the application: npm create mimar@latest my-app')
+        await refusal('', 'Name a folder for the application: npx create-mimar@latest my-app')
         released = false
         try {
             await refusal('later', 'mimarjs/mimar has no release yet. Pass --dev to start from its main branch.')
@@ -214,7 +214,7 @@ describe('create-mimar', () => {
         const cwd = temporary()
         const helped = await create('--help', cwd)
         assert.equal(helped.code, 0)
-        assert.ok(helped.out.startsWith('Create a new Mimar application.\n\nUsage: npm create mimar@latest [folder]'))
+        assert.ok(helped.out.startsWith('Create a new Mimar application.\n\nUsage: npx create-mimar@latest [folder]'))
         const version = await create('--version', cwd)
         assert.equal(
             version.out,

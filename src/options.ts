@@ -26,7 +26,8 @@ export class UsageError extends Error {
 
 export const help = `Create a new Mimar application.
 
-Usage: npm create mimar@latest [folder] -- [flags]
+Usage: npx create-mimar@latest [folder] [flags]
+       npm create mimar@latest [folder] -- [flags]
        pnpm create mimar [folder] [flags]   (also yarn create, bun create)
 
   --starter <name>     The starter: ${starters.map((starter) => starter.name).join(', ')} (the default)

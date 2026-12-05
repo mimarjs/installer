@@ -68,7 +68,7 @@ async function create(options: Options, ask: Prompter, environment: Environment)
     const note = (text: string) => out(`${style('yellow', '!')} ${text}`)
 
     const answered = options.folder ?? (ask === defaults ? undefined : await ask.text('Where should the application go?', 'mimar-app'))
-    if (answered === undefined) throw new CreateError('Name a folder for the application: npm create mimar@latest my-app')
+    if (answered === undefined) throw new CreateError('Name a folder for the application: npx create-mimar@latest my-app')
     const root = resolve(environment.cwd, answered)
     const folder = basename(root)
     if (!/^[A-Za-z0-9][\w.-]*$/.test(folder)) {

@@ -1,7 +1,7 @@
 {
     "name": "create-mimar",
     "version": "0.0.1-alpha.1",
-    "description": "Create a new Mimar application: npm create mimar@latest",
+    "description": "Create a new Mimar application: npx create-mimar@latest",
     "license": "MIT",
     "repository": {
         "type": "git",
