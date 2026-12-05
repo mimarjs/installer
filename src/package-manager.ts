@@ -29,12 +29,13 @@ export function runBinary(manager: PackageManager, binary: string): string {
  * Yarn 2 and later install with Plug'n'Play unless told otherwise, and the application imports its own files through
  * node_modules (`app/…`) and runs its TypeScript with Node, so it gets node_modules. The empty yarn.lock makes the folder
  * a project of its own even inside another Yarn project. Yarn's own folder is ignored as Yarn recommends: its install
- * state stays on each machine, while patches, plugins and releases are shared.
+ * state stays on each machine, while patches, plugins and releases are shared. Returns the flags for the first install:
+ * on a CI machine Yarn refuses to write the lockfile unless told it may.
  */
-export async function prepareYarn(root: string, run: Runner): Promise<void> {
+export async function prepareYarn(root: string, run: Runner): Promise<readonly string[]> {
     const version = await run('yarn', ['--version'], { cwd: root, quiet: true })
     const major = Number.parseInt(version.output, 10)
-    if (version.code !== 0 || !(major >= 2)) return
+    if (version.code !== 0 || !(major >= 2)) return []
     writeFileSync(join(root, '.yarnrc.yml'), 'nodeLinker: node-modules\n')
     if (!existsSync(join(root, 'yarn.lock'))) writeFileSync(join(root, 'yarn.lock'), '')
     const ignore = join(root, '.gitignore')
@@ -43,6 +44,7 @@ export async function prepareYarn(root: string, run: Runner): Promise<void> {
         const yarn = ['.yarn/*', '!.yarn/patches', '!.yarn/plugins', '!.yarn/releases', '!.yarn/versions'].join('\n')
         writeFileSync(ignore, `${ignored.trim() === '' ? '' : `${ignored.replace(/\n*$/, '\n')}\n`}${yarn}\n`)
     }
+    return ['--no-immutable']
 }
 
 export interface RunResult {
@@ -55,11 +57,16 @@ export type Runner = (command: string, args: readonly string[], options: { cwd: 
 
 /**
  * Runs a command, printing its output unless `quiet`. A command that is not found answers code 127. On Windows, npm,
- * pnpm and yarn are .cmd files, which Node starts only through the shell, so the command line is built and quoted here.
+ * pnpm and yarn are .cmd files, which Node starts only through the shell, so the command line is built and quoted here,
+ * and a missing command is looked for on the PATH first: cmd.exe exits with 1 for it, as for any failure.
  */
 export const run: Runner = (command, args, { cwd, quiet = false }) =>
     new Promise((resolve) => {
         const windows = process.platform === 'win32' && command !== process.execPath
+        if (windows && !onWindowsPath(command)) {
+            resolve({ code: 127, output: `${command} is not on the PATH.\n` })
+            return
+        }
         const child = windows
             ? spawn([command, ...args].map(quoteForCmd).join(' '), { cwd, shell: true, stdio: quiet ? 'pipe' : 'inherit' })
             : spawn(command, args, { cwd, stdio: quiet ? 'pipe' : 'inherit' })
@@ -67,11 +74,15 @@ export const run: Runner = (command, args, { cwd, quiet = false }) =>
         child.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()))
         child.stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()))
         child.on('error', (error: NodeJS.ErrnoException) => resolve({ code: error.code === 'ENOENT' ? 127 : 1, output: error.message }))
-        child.on('close', (code) => {
-            // cmd.exe answers 9009 for a command it cannot find.
-            resolve({ code: code === 9009 ? 127 : (code ?? 1), output })
-        })
+        child.on('close', (code) => resolve({ code: code ?? 1, output }))
     })
+
+/** Whether cmd.exe would find `command`: a folder on the PATH holds it with one of the PATHEXT extensions, or none. */
+export function onWindowsPath(command: string, env: NodeJS.ProcessEnv = process.env): boolean {
+    const extensions = ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter((extension) => extension !== '')]
+    const folders = /[\\/]/.test(command) ? [''] : (env.PATH ?? env.Path ?? '').split(';').filter((folder) => folder !== '')
+    return folders.some((folder) => extensions.some((extension) => existsSync(join(folder, command + extension))))
+}
 
 function quoteForCmd(argument: string): string {
     return /^[\w./:=@-]+$/.test(argument) ? argument : `"${argument.replace(/"/g, '""')}"`

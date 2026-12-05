@@ -30,6 +30,8 @@ jobs:
             - uses: actions/setup-node@v5
               with:
                   node-version: "26.x"
+                  # The newest Node 26: without this a runner may use an older 26 it has cached.
+                  check-latest: true
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
             - run: pnpm check
@@ -68,6 +70,8 @@ jobs:
             - uses: actions/setup-node@v5
               with:
                   node-version: "26.x"
+                  # The newest Node 26: without this a runner may use an older 26 it has cached.
+                  check-latest: true
             # Node 26 has no Corepack: Yarn 4 comes from npm. Yarn 1 is the one the runner images carry.
             - if: matrix.pm == 'yarn'
               run: npm install --global --force @yarnpkg/cli-dist@4
@@ -124,6 +128,8 @@ jobs:
             - uses: actions/setup-node@v5
               with:
                   node-version: "26.x"
+                  # The newest Node 26: without this a runner may use an older 26 it has cached.
+                  check-latest: true
             - name: Create the application
               run: |
                   (cd framework && pnpm install --frozen-lockfile && pnpm build && pnpm pack --pack-destination ..)

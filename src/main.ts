@@ -120,9 +120,9 @@ async function create(options: Options, ask: Prompter, environment: Environment)
     const later: string[] = []
     let installed = false
     if (options.install) {
-        if (manager === 'yarn') await prepareYarn(root, environment.run)
+        const flags = manager === 'yarn' ? await prepareYarn(root, environment.run) : []
         step(`Installing the dependencies with ${manager}`)
-        const result = await environment.run(manager, ['install'], { cwd: root })
+        const result = await environment.run(manager, ['install', ...flags], { cwd: root })
         installed = result.code === 0
         if (result.code === 127) note(`${manager} is not installed, so the dependencies are not either.`)
         else if (!installed) note(`${manager} install failed (exit code ${result.code}); its output is above.`)

@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { parseOptions, UsageError } from '../src/options.ts'
-import { detect, prepareYarn, type Runner, run, runBinary, runScript } from '../src/package-manager.ts'
+import { detect, onWindowsPath, prepareYarn, type Runner, run, runBinary, runScript } from '../src/package-manager.ts'
 import { temporary } from './support.ts'
 
 describe('flags', () => {
@@ -81,12 +81,12 @@ describe('package managers', () => {
             async () => ({ code: 0, output: `${version}\n` })
         const modern = temporary()
         writeFileSync(join(modern, '.gitignore'), '/node_modules\n')
-        await prepareYarn(modern, yarn('4.19.0'))
+        assert.deepEqual(await prepareYarn(modern, yarn('4.19.0')), ['--no-immutable'])
         assert.equal(readFileSync(join(modern, '.yarnrc.yml'), 'utf8'), 'nodeLinker: node-modules\n')
         assert.equal(readFileSync(join(modern, 'yarn.lock'), 'utf8'), '')
         assert.match(readFileSync(join(modern, '.gitignore'), 'utf8'), /^\/node_modules\n\n\.yarn\/\*\n!\.yarn\/patches\n/)
         const classic = temporary()
-        await prepareYarn(classic, yarn('1.22.22'))
+        assert.deepEqual(await prepareYarn(classic, yarn('1.22.22')), [])
         assert.deepEqual(
             ['.yarnrc.yml', 'yarn.lock'].map((name) => {
                 try {
@@ -107,5 +107,16 @@ describe('package managers', () => {
         })
         assert.equal((await run('no-such-command-anywhere', ['--version'], { cwd, quiet: true })).code, 127)
         assert.equal((await run('git', ['--version'], { cwd, quiet: true })).code, 0)
+    })
+
+    test('on Windows a command is found on the PATH with one of the PATHEXT extensions', () => {
+        const bin = temporary()
+        writeFileSync(join(bin, 'yarn.cmd'), '')
+        const env = { PATH: `C:\\nowhere;${bin}`, PATHEXT: '.EXE;.CMD' }
+        assert.equal(onWindowsPath('yarn', env), true)
+        assert.equal(onWindowsPath('yarn.cmd', env), true)
+        assert.equal(onWindowsPath('pnpm', env), false)
+        assert.equal(onWindowsPath(join(bin, 'yarn'), env), true)
+        assert.equal(onWindowsPath(join(bin, 'bun'), env), false)
     })
 })
