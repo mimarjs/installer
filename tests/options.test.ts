@@ -110,11 +110,12 @@ describe('package managers', () => {
     })
 
     test('on Windows a command is found on the PATH with one of the PATHEXT extensions', () => {
+        // Windows matches names whatever their case; the file is named as PATHEXT spells it, for the tests on Linux.
         const bin = temporary()
-        writeFileSync(join(bin, 'yarn.cmd'), '')
+        writeFileSync(join(bin, 'yarn.CMD'), '')
         const env = { PATH: `C:\\nowhere;${bin}`, PATHEXT: '.EXE;.CMD' }
         assert.equal(onWindowsPath('yarn', env), true)
-        assert.equal(onWindowsPath('yarn.cmd', env), true)
+        assert.equal(onWindowsPath('yarn.CMD', env), true)
         assert.equal(onWindowsPath('pnpm', env), false)
         assert.equal(onWindowsPath(join(bin, 'yarn'), env), true)
         assert.equal(onWindowsPath(join(bin, 'bun'), env), false)
