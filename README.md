@@ -35,11 +35,11 @@ A step that fails on your machine (a package manager that is not installed, a da
 | `--no-interaction`          | Ask nothing: every question takes its default. Without a terminal nothing is asked either.                 |
 | `--dev`                     | Start from the starter's main branch instead of its latest release                                         |
 | `--from <file>`             | A starter archive on this machine, as `git archive --prefix=mimar/ --output starter.tar.gz HEAD` writes it |
-| `--mimar <spec>`            | The `mimar` dependency to install: a version, or a packed framework (`mimar-0.0.1.tgz`)                    |
+| `--mimar <spec>`            | The `mimarjs` dependency to install: a version, or a packed framework (`mimarjs-0.0.1.tgz`)                |
 
 Flags follow the folder: `npx create-mimar@latest my-app --db pgsql`. With `npm create` they go after `--`: `npm create mimar@latest my-app -- --db pgsql`.
 
-The installer is versioned on its own, apart from the `mimar` package: it only copies the starter, and the application then depends on the version of `mimar` that the starter names. Once an application exists, its own `mimar` command does the rest.
+The installer is versioned on its own, apart from the `mimarjs` package: it only copies the starter, and the application then depends on the version of `mimarjs` that the starter names. Once an application exists, its own `mimar` command does the rest.
 
 ## Developing
 
@@ -48,7 +48,7 @@ pnpm install
 pnpm check
 pnpm test
 pnpm build
-node bin/create-mimar.js my-app --from ../starter.tar.gz --mimar ../mimar-0.0.0.tgz
+node bin/create-mimar.js my-app --from ../starter.tar.gz --mimar ../mimarjs-0.0.0.tgz
 ```
 
 CI makes an application with each package manager on Linux, macOS and Windows from the starter's and the framework's main branches, then checks, tests and builds it.

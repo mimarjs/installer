@@ -1,6 +1,6 @@
 // What makes the unpacked starter this application: its name, a key and its database in .env (and the name and the
 // database in .env.example, which the team shares), the starter repository's own lines taken out of .gitignore, and,
-// for testing an unreleased framework, another `mimar` in package.json.
+// for testing an unreleased framework, another `mimarjs` in package.json.
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -98,7 +98,7 @@ export function dropStarterIgnores(root: string): void {
 }
 
 /**
- * Points the `mimar` dependency at `spec`: a version range, or a packed framework (`../mimar-0.0.1.tgz`), which is
+ * Points the `mimarjs` dependency at `spec`: a version range, or a packed framework (`../mimarjs-0.0.1.tgz`), which is
  * written relative to the application so the path works on every system.
  */
 export function useMimar(root: string, spec: string, cwd = process.cwd()): string {
@@ -110,7 +110,7 @@ export function useMimar(root: string, spec: string, cwd = process.cwd()): strin
               .split(sep)
               .join('/')}`
         : spec
-    manifest.dependencies = { ...manifest.dependencies, mimar: value }
+    manifest.dependencies = { ...manifest.dependencies, mimarjs: value }
     writeFileSync(path, `${JSON.stringify(manifest, null, 4)}\n`)
     return value
 }

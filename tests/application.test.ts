@@ -1,4 +1,4 @@
-// What the installer writes into the unpacked starter: .env and .env.example, .gitignore, and the mimar dependency.
+// What the installer writes into the unpacked starter: .env and .env.example, .gitignore, and the mimarjs dependency.
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -76,10 +76,10 @@ describe('.gitignore and package.json', () => {
         const root = starter()
         assert.equal(useMimar(root, '0.0.2'), '0.0.2')
         assert.equal(
-            (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies.mimar,
+            (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies.mimarjs,
             '0.0.2',
         )
-        assert.equal(useMimar(root, '../mimar-0.0.0.tgz', join(root, 'sub')), 'file:mimar-0.0.0.tgz')
+        assert.equal(useMimar(root, '../mimarjs-0.0.0.tgz', join(root, 'sub')), 'file:mimarjs-0.0.0.tgz')
         assert.equal(useMimar(root, join(root, '..', 'packs', 'mimar.tgz')), 'file:../packs/mimar.tgz')
         const manifest = readFileSync(join(root, 'package.json'), 'utf8')
         assert.ok(manifest.startsWith('{\n    "name": "app",') && manifest.endsWith('}\n'))

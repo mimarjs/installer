@@ -115,7 +115,7 @@ async function create(options: Options, ask: Prompter, environment: Environment)
     )
     writeEnv(root, { folder, database })
     dropStarterIgnores(root)
-    if (options.mimar !== undefined) step(`Using mimar ${useMimar(root, options.mimar, environment.cwd)}`)
+    if (options.mimar !== undefined) step(`Using mimarjs ${useMimar(root, options.mimar, environment.cwd)}`)
 
     const later: string[] = []
     let installed = false
