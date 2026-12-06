@@ -42,7 +42,7 @@ Usage: npx create-mimar@latest [folder] [flags]
 
 For testing the installer and unreleased versions:
   --from <file>        A starter archive on this machine, as git archive --prefix=mimar/ writes it
-  --mimar <spec>       The mimar dependency to install: a version, or a packed framework (mimar-0.0.1.tgz)
+  --mimar <spec>       The mimarjs dependency to install: a version, or a packed framework (mimarjs-0.0.1.tgz)
 
   -h, --help           This text
   -v, --version        The installer's version`
