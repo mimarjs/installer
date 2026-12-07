@@ -131,6 +131,37 @@ jobs:
                   git log --format=%s | grep -qx "Create the application"
                   git ls-files | grep -E "^(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock)$"
                   test ! -e .github
+            # The Dockerfile written for this package manager builds an image that serves. The framework is the packed one,
+            # so it is copied into the build context, the lockfile is written for it there, and each install in the image
+            # gets it beside the lockfile.
+            - name: Build its image and check /up
+              if: matrix.os == 'ubuntu-latest'
+              working-directory: my-app
+              run: |
+                  pm=${{ matrix.pm }}
+                  pm=${pm%1}
+                  cp ../mimarjs-*.tgz mimarjs.tgz
+                  npm pkg set dependencies.mimarjs=file:mimarjs.tgz
+                  case "$pm" in
+                      pnpm) pnpm install --no-frozen-lockfile ;;
+                      yarn) YARN_ENABLE_IMMUTABLE_INSTALLS=false yarn install ;;
+                      *) $pm install ;;
+                  esac
+                  sed -E 's#^COPY package\.json .+ \./$#&\nCOPY mimarjs.tgz ./#' Dockerfile > Dockerfile.ci
+                  test "$(grep -c '^COPY mimarjs.tgz ./$' Dockerfile.ci)" = 2
+                  cat Dockerfile.ci
+                  docker build --file Dockerfile.ci --tag app .
+                  key=$(docker run --rm app node main.ts key:generate --show)
+                  docker run --detach --name app --publish 8000:8000 --env "APP_KEY=$key" --env APP_URL=http://127.0.0.1:8000 app
+                  for attempt in $(seq 1 30); do
+                      if curl --fail --silent --show-error http://127.0.0.1:8000/up; then
+                          docker stop app
+                          exit 0
+                      fi
+                      sleep 1
+                  done
+                  docker logs app
+                  exit 1
 
     # The real download: the starter's main branch from GitHub.
     github:

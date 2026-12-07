@@ -9,7 +9,7 @@ import { after, before, describe, test } from 'node:test'
 import { type Environment, main } from '../src/main.ts'
 import { type Runner, run } from '../src/package-manager.ts'
 import { defaults, type Prompter } from '../src/prompt.ts'
-import { archiveOf, capture, git, starterFiles, temporary } from './support.ts'
+import { archiveOf, capture, dockerFiles, git, starterFiles, temporary } from './support.ts'
 
 // Git commits need a name; a CI machine has none configured.
 Object.assign(process.env, {
@@ -50,7 +50,7 @@ interface Session {
 async function create(
     argv: string,
     cwd: string,
-    options: { answer?: (command: string) => number; env?: Partial<Environment> } = {},
+    options: { answer?: (command: string) => number; output?: (command: string) => string; env?: Partial<Environment> } = {},
 ): Promise<Session> {
     const stdout = capture()
     const stderr = capture()
@@ -59,7 +59,8 @@ async function create(
         if (command === 'git') return run(command, args, runOptions)
         const line = [command === process.execPath ? 'node' : command, ...args].join(' ')
         calls.push(line)
-        return { code: options.answer?.(line) ?? 0, output: line.includes('migrate') ? 'Could not reach the server.\n' : '' }
+        const output = options.output?.(line) ?? (line.includes('migrate') ? 'Could not reach the server.\n' : '')
+        return { code: options.answer?.(line) ?? 0, output }
     }
     const code = await main(argv === '' ? [] : argv.split(' '), {
         cwd,
@@ -148,6 +149,51 @@ describe('create-mimar', () => {
         assert.equal(skipped.code, 0)
         assert.deepEqual(skipped.calls, [])
         assert.ok(skipped.out.includes('  cd shop3\n  npm install\n  npx mimar migrate\n  npm run dev\n'))
+    })
+
+    test('the Dockerfile installs with the package manager that made the application, at its version', async () => {
+        const cwd = temporary()
+        const docker = archiveOf({ ...starterFiles, ...dockerFiles })
+        const pnpm = await create(`shop --no-git --from ${docker}`, cwd, {
+            env: { userAgent: 'pnpm/11.22.0 npm/? node/v26.14.0 linux x64' },
+        })
+        assert.equal(pnpm.code, 0, pnpm.err)
+        assert.deepEqual(pnpm.calls, ['pnpm install', 'node main.ts migrate --no-interaction'])
+        assert.ok(
+            pnpm.out.includes("› Installing the dependencies with pnpm\n› Writing the Dockerfile's install commands for pnpm 11.22.0\n"),
+        )
+        const dockerfile = readFileSync(join(cwd, 'shop', 'Dockerfile'), 'utf8')
+        assert.equal(dockerfile.match(/^RUN npm install --global pnpm@11\.22\.0$/gm)?.length, 2)
+        assert.doesNotMatch(dockerfile, /npm ci|package-lock/)
+
+        // Yarn named with --pm: its version from `yarn --version`, and .yarnrc.yml, written for Yarn 2 and later, copied
+        const yarn = await create(`shop2 --no-git --pm yarn --from ${docker}`, cwd, {
+            output: (line) => (line === 'yarn --version' ? '4.19.0\n' : ''),
+        })
+        assert.equal(yarn.code, 0, yarn.err)
+        assert.deepEqual(yarn.calls, [
+            'yarn --version',
+            'yarn install --no-immutable',
+            'yarn --version',
+            'node main.ts migrate --no-interaction',
+        ])
+        assert.ok(yarn.out.includes("› Writing the Dockerfile's install commands for yarn 4.19.0\n"))
+        assert.match(readFileSync(join(cwd, 'shop2', 'Dockerfile'), 'utf8'), /^COPY package\.json yarn\.lock \.yarnrc\.yml \.\/$/m)
+        assert.match(readFileSync(join(cwd, 'shop2', '.dockerignore'), 'utf8'), /^\.yarn\/\*$/m)
+
+        const npm = await create(`shop3 --no-git --from ${docker}`, cwd)
+        assert.deepEqual(npm.calls, ['npm install', 'node main.ts migrate --no-interaction'])
+        assert.equal(readFileSync(join(cwd, 'shop3', 'Dockerfile'), 'utf8'), dockerFiles.Dockerfile)
+
+        const changed = archiveOf({ ...starterFiles, ...dockerFiles, Dockerfile: 'FROM node:26-slim\nRUN npm ci\n' })
+        const kept = await create(`shop4 --no-git --pm bun --from ${changed}`, cwd)
+        assert.equal(kept.code, 0, kept.err)
+        assert.ok(
+            kept.out.includes(
+                "! The Dockerfile is not the starter's, so it still installs with npm: change its install and build commands to bun's.\n",
+            ),
+        )
+        assert.equal(readFileSync(join(cwd, 'shop4', 'Dockerfile'), 'utf8'), 'FROM node:26-slim\nRUN npm ci\n')
     })
 
     test('the answers to its questions, when a person is there to give them', async () => {
