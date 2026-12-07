@@ -2,9 +2,10 @@
 // the migrations, makes a Git repository and says what to do next. Each step that can fail on the user's machine (the
 // package manager, the database server, Git) says what to run by hand instead of leaving a half-made application.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { styleText } from 'node:util'
 import { type Database, databaseName, databases, dropStarterIgnores, useMimar, writeEnv } from './application.ts'
+import { adaptDocker, versionFrom, versionIn } from './dockerfile.ts'
 import { help, type Options, parseOptions, UsageError } from './options.ts'
 import { detect, prepareYarn, type Runner, run, runBinary, runScript } from './package-manager.ts'
 import { defaults, type Prompter, terminal } from './prompt.ts'
@@ -128,6 +129,20 @@ async function create(options: Options, ask: Prompter, environment: Environment)
         else if (!installed) note(`${manager} install failed (exit code ${result.code}); its output is above.`)
         if (!installed) later.push(`${manager} install`)
     } else later.push(`${manager} install`)
+
+    // After the install, which writes what the Dockerfile copies (.yarnrc.yml for Yarn 2 and later).
+    if (manager !== 'npm' && existsSync(join(root, 'Dockerfile'))) {
+        const version =
+            versionIn(environment.userAgent, manager) ??
+            versionFrom((await environment.run(manager, ['--version'], { cwd: root, quiet: true })).output)
+        const docker = adaptDocker(root, manager, version)
+        if (docker === 'adapted') step(`Writing the Dockerfile's install commands for ${manager}${version === null ? '' : ` ${version}`}`)
+        else if (docker === 'unexpected') {
+            note(
+                `The Dockerfile is not the starter's, so it still installs with npm: change its install and build commands to ${manager}'s.`,
+            )
+        }
+    }
 
     const migrateLater = `${runBinary(manager, 'mimar')} migrate`
     if (installed) {
