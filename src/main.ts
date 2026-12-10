@@ -184,13 +184,11 @@ async function create(options: Options, ask: Prompter, environment: Environment)
 async function chooseStarter(options: Options, ask: Prompter): Promise<Starter> {
     const name =
         options.starter ??
-        (starters.length === 1
-            ? starters[0]!.name
-            : await ask.select(
-                  'Which starter?',
-                  starters.map((starter) => ({ value: starter.name, label: starter.label })),
-                  starters[0]!.name,
-              ))
+        (await ask.select(
+            'Which starter kit?',
+            starters.map((starter) => ({ value: starter.name, label: starter.label })),
+            starters[0]!.name,
+        ))
     return starters.find((starter) => starter.name === name)!
 }
 

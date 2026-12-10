@@ -27,9 +27,10 @@ let released = true
 before(async () => {
     const bytes = readFileSync(archive)
     server = createServer((request, response) => {
-        if (request.url === '/mimarjs/mimar/releases/latest') {
-            response.writeHead(302, { location: released ? '/mimarjs/mimar/releases/tag/v0.0.1' : '/mimarjs/mimar/releases' }).end()
-        } else if (request.url?.startsWith('/mimarjs/mimar/tar.gz/')) response.writeHead(200).end(bytes)
+        const latest = /^\/(mimarjs\/(?:mimar|react-starter-kit))\/releases\/latest$/.exec(request.url ?? '')?.[1]
+        if (latest !== undefined) {
+            response.writeHead(302, { location: released ? `/${latest}/releases/tag/v0.0.1` : `/${latest}/releases` }).end()
+        } else if (/^\/mimarjs\/(?:mimar|react-starter-kit)\/tar\.gz\//.test(request.url ?? '')) response.writeHead(200).end(bytes)
         else response.writeHead(404).end()
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -112,6 +113,18 @@ describe('create-mimar', () => {
                 '',
             ].join('\n'),
         )
+    })
+
+    test('--starter picks the base application or a starter kit, each from its own repository', async () => {
+        const cwd = temporary()
+        const base = await create('shop --starter none --no-git --no-install', cwd)
+        assert.equal(base.code, 0, base.err)
+        assert.ok(base.out.includes('› Downloading mimarjs/mimar v0.0.1\n'))
+        const react = await create('shop2 --starter react --no-git --no-install', cwd)
+        assert.equal(react.code, 0, react.err)
+        assert.ok(react.out.includes('› Downloading mimarjs/react-starter-kit v0.0.1\n'))
+        const dev = await create('shop3 --starter react --dev --no-git --no-install', cwd)
+        assert.ok(dev.out.includes('› Downloading mimarjs/react-starter-kit, main branch\n'))
     })
 
     test('the package manager that ran it installs; a database server is set up but migrated only when asked', async () => {
@@ -202,7 +215,8 @@ describe('create-mimar', () => {
         const prompter: Prompter = {
             text: async (question) => (asked.push(question), 'answered'),
             select: async (question, choices) => (
-                asked.push(`${question} ${choices.map((choice) => choice.value).join('/')}`), 'mariadb' as never
+                asked.push(`${question} ${choices.map((choice) => choice.value).join('/')}`),
+                (question.includes('starter') ? 'react' : 'mariadb') as never
             ),
             confirm: async (question) => (asked.push(question), true),
         }
@@ -210,14 +224,17 @@ describe('create-mimar', () => {
         assert.equal(session.code, 0, session.err)
         assert.deepEqual(asked, [
             'Where should the application go?',
+            'Which starter kit? none/react',
             'Which database will the application use? sqlite/pgsql/mysql/mariadb',
             'Run the migrations now? The database answered must exist on the server.',
         ])
+        assert.ok(session.out.includes('› Downloading mimarjs/react-starter-kit v0.0.1\n'))
         assert.ok(readFileSync(join(cwd, 'answered', '.env'), 'utf8').includes('DATABASE_URL=mariadb://root@127.0.0.1:3306/answered\n'))
         assert.deepEqual(session.calls, ['npm install', 'node main.ts migrate --no-interaction'])
         const quiet = await create('--no-interaction shop', cwd, { env: { interactive: true, prompter } })
         assert.equal(quiet.code, 0)
-        assert.equal(asked.length, 3, '--no-interaction asks nothing')
+        assert.equal(asked.length, 4, '--no-interaction asks nothing')
+        assert.ok(quiet.out.includes('› Downloading mimarjs/mimar v0.0.1\n'), 'and starts from the base application')
     })
 
     test('it refuses a folder with files, a file, a bad name, no name, and a starter without a release', async () => {

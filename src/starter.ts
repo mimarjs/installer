@@ -7,14 +7,26 @@ import { gunzipSync } from 'node:zlib'
 import { ArchiveError, readTar } from './tar.ts'
 
 export interface Starter {
-    /** The option's value: `react`. */
+    /** The option's value: `none`, `react`. */
     readonly name: string
     readonly label: string
-    /** The GitHub repository: `mimarjs/mimar`. */
+    /** The GitHub repository: `mimarjs/mimar`, `mimarjs/react-starter-kit`. */
     readonly repository: string
 }
 
-export const starters: readonly Starter[] = [{ name: 'react', label: 'React, with Inertia and Tailwind CSS', repository: 'mimarjs/mimar' }]
+/**
+ * The base application and the starter kits, as `laravel new` offers them. `none` is the base application: Inertia and
+ * React with the Welcome and Error pages, no authentication. A kit adds the authentication pages, a dashboard and
+ * settings. The first is the default.
+ */
+export const starters: readonly Starter[] = [
+    { name: 'none', label: 'None: Inertia and React with the Welcome and Error pages', repository: 'mimarjs/mimar' },
+    {
+        name: 'react',
+        label: 'React: sign-in, registration, email verification, password reset, a dashboard and settings',
+        repository: 'mimarjs/react-starter-kit',
+    },
+]
 
 export interface Hosts {
     /** Answers /<repository>/releases/latest with a redirect to the release's tag. */
