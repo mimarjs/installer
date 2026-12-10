@@ -1,12 +1,15 @@
 // The command line: `create-mimar [folder] [flags]`.
 import { parseArgs } from 'node:util'
 import { type Database, databases } from './application.ts'
+import { kitOptions } from './kit-options.ts'
 import { type PackageManager, packageManagers } from './package-manager.ts'
 import { starters } from './starter.ts'
 
 export interface Options {
     readonly folder: string | undefined
     readonly starter: string | undefined
+    /** The kit options the flags chose: `teams`, `two-factor`, `social-login`. */
+    readonly kitOptions: ReadonlySet<string>
     readonly database: Database | undefined
     readonly packageManager: PackageManager | undefined
     readonly git: boolean
@@ -36,13 +39,16 @@ Usage: npx create-mimar@latest [folder] [flags]
        pnpm create mimar [folder] [flags]   (also yarn create, bun create)
 
   --starter <name>     The starter kit: ${starters[0]!.name} (the base application, the default) or ${kits}
+  --teams              With a kit: teams, with a personal team for each user, members and invitations
+  --two-factor         With a kit: two-factor authentication with an authenticator app
+  --social             With a kit: social login with GitHub, Google, Microsoft and others
   --db <name>          The database: ${databases.map((database) => database.name).join(', ')} (sqlite is the default)
   --pm <name>          Install with ${packageManagers.join(', ')} (the default is the one running this)
   --no-install         Leave the dependencies uninstalled (and the migrations unrun)
   --migrate            Run the migrations, also against a database server
   --no-migrate         Leave the migrations unrun
   --no-git             Make no Git repository
-  --no-interaction     Ask nothing: every question takes its default
+  --no-interaction     Ask nothing: every question takes its default (a kit without options)
   --dev                Start from the starter kit's main branch instead of its latest release
 
 For testing the installer and unreleased versions:
@@ -71,6 +77,7 @@ export function parseOptions(argv: readonly string[]): Options {
             values.starter,
             starters.map((starter) => starter.name),
         ),
+        kitOptions: new Set(kitOptions.filter((option) => values[option.flag as 'teams'] === true).map((option) => option.name)),
         database: oneOf(
             '--db',
             alias(values.db),
@@ -96,6 +103,9 @@ function parse(argv: readonly string[]) {
         strict: true,
         options: {
             starter: { type: 'string' },
+            teams: { type: 'boolean' },
+            'two-factor': { type: 'boolean' },
+            social: { type: 'boolean' },
             db: { type: 'string' },
             pm: { type: 'string' },
             'no-install': { type: 'boolean' },

@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { styleText } from 'node:util'
 import { type Database, databaseName, databases, dropStarterIgnores, useMimar, writeEnv } from './application.ts'
 import { adaptDocker, versionFrom, versionIn } from './dockerfile.ts'
+import { applyKitOptions, KitOptionsError, kitOptions } from './kit-options.ts'
 import { help, type Options, parseOptions, UsageError } from './options.ts'
 import { detect, prepareYarn, type Runner, run, runBinary, runScript } from './package-manager.ts'
 import { defaults, type Prompter, terminal } from './prompt.ts'
@@ -54,7 +55,12 @@ export async function main(argv: readonly string[], environment: Environment = p
     try {
         return await create(options, prompter, environment)
     } catch (error) {
-        if (error instanceof CreateError || error instanceof StarterError || error instanceof ArchiveError) {
+        if (
+            error instanceof CreateError ||
+            error instanceof StarterError ||
+            error instanceof ArchiveError ||
+            error instanceof KitOptionsError
+        ) {
             environment.stderr.write(`${styleText('red', 'Error:', { stream: environment.stderr })} ${error.message}\n`)
             return 1
         }
@@ -79,6 +85,7 @@ async function create(options: Options, ask: Prompter, environment: Environment)
     }
     const existed = checkEmpty(root, environment.cwd)
     const starter = await chooseStarter(options, ask)
+    const chosen = await chooseKitOptions(options, starter, ask)
     const database =
         options.database ??
         (await ask.select(
@@ -110,6 +117,22 @@ async function create(options: Options, ask: Prompter, environment: Environment)
     } catch (error) {
         if (!existed) rmSync(root, { recursive: true, force: true })
         throw error
+    }
+    let hasOptions: boolean
+    try {
+        hasOptions = applyKitOptions(root, chosen)
+    } catch (error) {
+        if (!existed) rmSync(root, { recursive: true, force: true })
+        throw error
+    }
+    if (hasOptions) {
+        const kept = kitOptions.filter((option) => chosen.has(option.name)).map((option) => option.label)
+        const left = kitOptions.filter((option) => !chosen.has(option.name)).map((option) => option.label)
+        step(
+            kept.length === 0
+                ? `Leaving out ${list(left)}`
+                : `Keeping ${list(kept)}${left.length === 0 ? '' : `; leaving out ${list(left)}`}`,
+        )
     }
     step(
         `Writing .env with a new APP_KEY${database === 'sqlite' ? '' : ` and a ${databases.find((choice) => choice.name === database)!.label} connection`}`,
@@ -190,6 +213,28 @@ async function chooseStarter(options: Options, ask: Prompter): Promise<Starter> 
             starters[0]!.name,
         ))
     return starters.find((starter) => starter.name === name)!
+}
+
+/** The kit's options: those the flags chose, and a yes or no for each of the others when someone can answer. */
+async function chooseKitOptions(options: Options, starter: Starter, ask: Prompter): Promise<ReadonlySet<string>> {
+    if (starter.name === 'none') {
+        if (options.kitOptions.size > 0) {
+            const flags = kitOptions.filter((option) => options.kitOptions.has(option.name)).map((option) => `--${option.flag}`)
+            throw new CreateError(
+                `${flags.join(' and ')} need${flags.length === 1 ? 's' : ''} a starter kit: add --starter react, vue or svelte.`,
+            )
+        }
+        return new Set()
+    }
+    const chosen = new Set(options.kitOptions)
+    for (const option of kitOptions) {
+        if (!chosen.has(option.name) && (await ask.confirm(option.question, false))) chosen.add(option.name)
+    }
+    return chosen
+}
+
+function list(items: readonly string[]): string {
+    return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 }
 
 /** Refuses a folder that holds files. Answers whether it existed. */

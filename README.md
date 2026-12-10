@@ -23,10 +23,12 @@ The installer asks which starter kit to use, as `laravel new` does:
 
 The three kits have the same server code: handlers, routes, models, migrations and tests. Without a terminal, or with `--no-interaction`, the answer is `none`. Every one of them takes `mimar install:api` for an API with bearer tokens.
 
+A kit has three options, each asked as a yes or no question, or chosen with its flag: teams (`--teams`), two-factor authentication (`--two-factor`) and social login (`--social`). Without a terminal, a kit comes without them unless a flag asks. A kit's main branch is the application with every option; its `create-mimar.json` lists each option's own files, and the lines an option adds to shared files are marked (`// @teams` … `// @end`). The installer removes the options not chosen, then the markers and the manifest.
+
 ## What it does
 
-1. Asks for the folder, the starter kit and the database, unless the flags give them.
-2. Downloads the archive of the starter kit's latest GitHub release and unpacks it into the new folder, which must not exist or must be empty.
+1. Asks for the folder, the starter kit, its options and the database, unless the flags give them.
+2. Downloads the archive of the starter kit's latest GitHub release and unpacks it into the new folder, which must not exist or must be empty, then removes the options not chosen.
 3. Writes `.env` from `.env.example`: the application's name (from the folder: `my-app` is `My App`), a new `APP_KEY`, and for PostgreSQL, MySQL or MariaDB a `DATABASE_URL` for a server on this machine. `.env.example` gets the name and the database too.
 4. Installs the dependencies. With Yarn 2 or later the application gets `node_modules` (`nodeLinker: node-modules`).
 5. Runs the migrations: always for SQLite, and for a database server when asked (the database must exist).
@@ -42,6 +44,9 @@ A step that fails on your machine (a package manager that is not installed, a da
 | `--db <name>`               | `sqlite` (the default), `pgsql`, `mysql` or `mariadb`                                                      |
 | `--pm <name>`               | Install with `npm`, `pnpm`, `yarn` or `bun` instead of the package manager that ran the installer          |
 | `--starter <name>`          | `none` (the base application, the default), `react`, `vue` or `svelte`                                     |
+| `--teams`                   | With a kit: teams, with a personal team for each user, members and invitations                             |
+| `--two-factor`              | With a kit: two-factor authentication with an authenticator app                                            |
+| `--social`                  | With a kit: social login with GitHub, Google, Microsoft and the other providers Mimar has built in         |
 | `--no-install`              | Leave the dependencies uninstalled, and so the migrations unrun                                            |
 | `--migrate`, `--no-migrate` | Run the migrations, or not, whatever the database                                                          |
 | `--no-git`                  | Make no Git repository                                                                                     |
