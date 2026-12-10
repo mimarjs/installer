@@ -26,12 +26,14 @@ jobs:
             framework: ${{ steps.refs.outputs.framework }}
             mimar: ${{ steps.refs.outputs.mimar }}
             react: ${{ steps.refs.outputs.react }}
+            vue: ${{ steps.refs.outputs.vue }}
+            svelte: ${{ steps.refs.outputs.svelte }}
         steps:
             - id: refs
               env:
                   BRANCH: ${{ github.head_ref || github.ref_name }}
               run: |
-                  for pair in framework:framework mimar:mimar react:react-starter-kit; do
+                  for pair in framework:framework mimar:mimar react:react-starter-kit vue:vue-starter-kit svelte:svelte-starter-kit; do
                       if git ls-remote --exit-code --heads "https://github.com/mimarjs/${pair#*:}" "$BRANCH" > /dev/null; then
                           echo "${pair%%:*}=$BRANCH" >> "$GITHUB_OUTPUT"
                       fi
@@ -59,8 +61,8 @@ jobs:
             - run: pnpm test
 
     # An application made by the packed installer, run as each package manager runs a create package, from the main
-    # branch of the base application (or of the React kit) and the framework's main branch packed as npm would publish
-    # it. Yarn 1 has no dlx, so it is chosen with --pm.
+    # branch of the base application (or of a starter kit: React, Vue, Svelte) and the framework's main branch packed as
+    # npm would publish it. Yarn 1 has no dlx, so it is chosen with --pm.
     create:
         name: Create ${{ matrix.starter }} with ${{ matrix.pm }} (${{ matrix.os }})
         needs: refs
@@ -84,19 +86,40 @@ jobs:
                     - os: windows-latest
                       pm: npm
                       starter: react
+                    - os: ubuntu-latest
+                      pm: npm
+                      starter: vue
+                    - os: macos-latest
+                      pm: npm
+                      starter: vue
+                    - os: windows-latest
+                      pm: npm
+                      starter: vue
+                    - os: ubuntu-latest
+                      pm: npm
+                      starter: svelte
+                    - os: macos-latest
+                      pm: npm
+                      starter: svelte
+                    - os: windows-latest
+                      pm: npm
+                      starter: svelte
         steps:
             - id: starter
               env:
                   MIMAR: ${{ needs.refs.outputs.mimar }}
                   REACT: ${{ needs.refs.outputs.react }}
+                  VUE: ${{ needs.refs.outputs.vue }}
+                  SVELTE: ${{ needs.refs.outputs.svelte }}
               run: |
-                  if [ "${{ matrix.starter }}" = react ]; then
-                      echo "repository=mimarjs/react-starter-kit" >> "$GITHUB_OUTPUT"
-                      echo "ref=$REACT" >> "$GITHUB_OUTPUT"
-                  else
-                      echo "repository=mimarjs/mimar" >> "$GITHUB_OUTPUT"
-                      echo "ref=$MIMAR" >> "$GITHUB_OUTPUT"
-                  fi
+                  case "${{ matrix.starter }}" in
+                      react) repository=mimarjs/react-starter-kit ref=$REACT ;;
+                      vue) repository=mimarjs/vue-starter-kit ref=$VUE ;;
+                      svelte) repository=mimarjs/svelte-starter-kit ref=$SVELTE ;;
+                      *) repository=mimarjs/mimar ref=$MIMAR ;;
+                  esac
+                  echo "repository=$repository" >> "$GITHUB_OUTPUT"
+                  echo "ref=$ref" >> "$GITHUB_OUTPUT"
             - uses: actions/checkout@v5
               with:
                   path: installer
@@ -187,7 +210,7 @@ jobs:
                   docker logs app
                   exit 1
 
-    # The real download: the main branch of the base application, then of the React kit, from GitHub.
+    # The real download: the main branch of the base application, then of each starter kit, from GitHub.
     github:
         name: Create ${{ matrix.starter }} from GitHub (main branch)
         needs: refs
@@ -195,7 +218,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                starter: [none, react]
+                starter: [none, react, vue, svelte]
         steps:
             - uses: actions/checkout@v5
               with:

@@ -47,7 +47,7 @@ describe('flags', () => {
             )
         refuse('--db oracle', '--db takes sqlite, pgsql, mysql, mariadb, not "oracle".')
         refuse('--pm deno', '--pm takes npm, pnpm, yarn, bun, not "deno".')
-        refuse('--starter vue', '--starter takes none, react, not "vue".')
+        refuse('--starter angular', '--starter takes none, react, vue, svelte, not "angular".')
         refuse('one two', 'Give one folder, not 2: one two.')
         refuse('--migrate --no-migrate', 'Pass --migrate or --no-migrate, not both.')
         refuse('--dev --from a.tar.gz', 'Pass --dev or --from, not both.')

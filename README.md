@@ -14,12 +14,14 @@ npx create-mimar@latest my-app
 
 The installer asks which starter kit to use, as `laravel new` does:
 
-| Choice           | Repository                                                                | Gives                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `none` (default) | [mimarjs/mimar](https://github.com/mimarjs/mimar)                         | The base application: Inertia, React, Vite and Tailwind CSS with the Welcome and Error pages, no sign-in   |
-| `react`          | [mimarjs/react-starter-kit](https://github.com/mimarjs/react-starter-kit) | The base application plus sign-in, registration, email verification, password reset, a dashboard, settings |
+| Choice           | Repository                                                                  | Gives                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `none` (default) | [mimarjs/mimar](https://github.com/mimarjs/mimar)                           | The base application: Inertia, React, Vite and Tailwind CSS with the Welcome and Error pages, no sign-in   |
+| `react`          | [mimarjs/react-starter-kit](https://github.com/mimarjs/react-starter-kit)   | The base application plus sign-in, registration, email verification, password reset, a dashboard, settings |
+| `vue`            | [mimarjs/vue-starter-kit](https://github.com/mimarjs/vue-starter-kit)       | The same application as `react`, with its pages in Vue                                                     |
+| `svelte`         | [mimarjs/svelte-starter-kit](https://github.com/mimarjs/svelte-starter-kit) | The same application as `react`, with its pages in Svelte                                                  |
 
-Without a terminal, or with `--no-interaction`, the answer is `none`. Either application takes `mimar install:api` for an API with bearer tokens.
+The three kits have the same server code: handlers, routes, models, migrations and tests. Without a terminal, or with `--no-interaction`, the answer is `none`. Every one of them takes `mimar install:api` for an API with bearer tokens.
 
 ## What it does
 
@@ -39,7 +41,7 @@ A step that fails on your machine (a package manager that is not installed, a da
 | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `--db <name>`               | `sqlite` (the default), `pgsql`, `mysql` or `mariadb`                                                      |
 | `--pm <name>`               | Install with `npm`, `pnpm`, `yarn` or `bun` instead of the package manager that ran the installer          |
-| `--starter <name>`          | `none` (the base application, the default) or `react`                                                      |
+| `--starter <name>`          | `none` (the base application, the default), `react`, `vue` or `svelte`                                     |
 | `--no-install`              | Leave the dependencies uninstalled, and so the migrations unrun                                            |
 | `--migrate`, `--no-migrate` | Run the migrations, or not, whatever the database                                                          |
 | `--no-git`                  | Make no Git repository                                                                                     |
