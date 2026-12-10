@@ -7,25 +7,26 @@ import { gunzipSync } from 'node:zlib'
 import { ArchiveError, readTar } from './tar.ts'
 
 export interface Starter {
-    /** The option's value: `none`, `react`. */
+    /** The option's value: `none`, `react`, `vue`, `svelte`. */
     readonly name: string
     readonly label: string
     /** The GitHub repository: `mimarjs/mimar`, `mimarjs/react-starter-kit`. */
     readonly repository: string
 }
 
+/** What every starter kit adds to the base application. */
+const kitPages = 'sign-in, registration, email verification, password reset, a dashboard and settings'
+
 /**
  * The base application and the starter kits, as `laravel new` offers them. `none` is the base application: Inertia and
  * React with the Welcome and Error pages, no authentication. A kit adds the authentication pages, a dashboard and
- * settings. The first is the default.
+ * settings, with its pages in React, Vue or Svelte; the server code is the same in each. The first is the default.
  */
 export const starters: readonly Starter[] = [
     { name: 'none', label: 'None: Inertia and React with the Welcome and Error pages', repository: 'mimarjs/mimar' },
-    {
-        name: 'react',
-        label: 'React: sign-in, registration, email verification, password reset, a dashboard and settings',
-        repository: 'mimarjs/react-starter-kit',
-    },
+    { name: 'react', label: `React: ${kitPages}`, repository: 'mimarjs/react-starter-kit' },
+    { name: 'vue', label: `Vue: ${kitPages}`, repository: 'mimarjs/vue-starter-kit' },
+    { name: 'svelte', label: `Svelte: ${kitPages}`, repository: 'mimarjs/svelte-starter-kit' },
 ]
 
 export interface Hosts {

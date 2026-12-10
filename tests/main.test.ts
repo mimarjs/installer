@@ -26,11 +26,13 @@ let released = true
 
 before(async () => {
     const bytes = readFileSync(archive)
+    // The base application and each kit, as GitHub serves their releases and archives.
+    const repository = 'mimarjs/(?:mimar|(?:react|vue|svelte)-starter-kit)'
     server = createServer((request, response) => {
-        const latest = /^\/(mimarjs\/(?:mimar|react-starter-kit))\/releases\/latest$/.exec(request.url ?? '')?.[1]
+        const latest = new RegExp(`^/(${repository})/releases/latest$`).exec(request.url ?? '')?.[1]
         if (latest !== undefined) {
             response.writeHead(302, { location: released ? `/${latest}/releases/tag/v0.0.1` : `/${latest}/releases` }).end()
-        } else if (/^\/mimarjs\/(?:mimar|react-starter-kit)\/tar\.gz\//.test(request.url ?? '')) response.writeHead(200).end(bytes)
+        } else if (new RegExp(`^/${repository}/tar\\.gz/`).test(request.url ?? '')) response.writeHead(200).end(bytes)
         else response.writeHead(404).end()
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -125,6 +127,12 @@ describe('create-mimar', () => {
         assert.ok(react.out.includes('› Downloading mimarjs/react-starter-kit v0.0.1\n'))
         const dev = await create('shop3 --starter react --dev --no-git --no-install', cwd)
         assert.ok(dev.out.includes('› Downloading mimarjs/react-starter-kit, main branch\n'))
+        const vue = await create('shop4 --starter vue --no-git --no-install', cwd)
+        assert.equal(vue.code, 0, vue.err)
+        assert.ok(vue.out.includes('› Downloading mimarjs/vue-starter-kit v0.0.1\n'))
+        const svelte = await create('shop5 --starter svelte --no-git --no-install', cwd)
+        assert.equal(svelte.code, 0, svelte.err)
+        assert.ok(svelte.out.includes('› Downloading mimarjs/svelte-starter-kit v0.0.1\n'))
     })
 
     test('the package manager that ran it installs; a database server is set up but migrated only when asked', async () => {
@@ -224,7 +232,7 @@ describe('create-mimar', () => {
         assert.equal(session.code, 0, session.err)
         assert.deepEqual(asked, [
             'Where should the application go?',
-            'Which starter kit? none/react',
+            'Which starter kit? none/react/vue/svelte',
             'Which database will the application use? sqlite/pgsql/mysql/mariadb',
             'Run the migrations now? The database answered must exist on the server.',
         ])
