@@ -12,6 +12,7 @@ describe('flags', () => {
         assert.deepEqual(parseOptions([]), {
             folder: undefined,
             starter: undefined,
+            kitOptions: new Set(),
             database: undefined,
             packageManager: undefined,
             git: true,
@@ -36,6 +37,11 @@ describe('flags', () => {
         assert.deepEqual([options.from, options.mimar], ['a.tar.gz', '0.0.2'])
         assert.equal(parseOptions(['--migrate', '--dev']).migrate, true)
         assert.equal(parseOptions(['--db=MySQL']).database, 'mysql')
+        assert.deepEqual(
+            parseOptions('--starter vue --teams --two-factor --social'.split(' ')).kitOptions,
+            new Set(['teams', 'two-factor', 'social-login']),
+        )
+        assert.deepEqual(parseOptions(['--social']).kitOptions, new Set(['social-login']))
     })
 
     test('a wrong flag or value says what is allowed', () => {

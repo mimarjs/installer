@@ -20,20 +20,34 @@ Object.assign(process.env, {
 })
 
 const archive = archiveOf(starterFiles)
+/** A kit: the starter with its options' manifest and marked lines. */
+const kitArchive = archiveOf({
+    ...starterFiles,
+    'create-mimar.json': JSON.stringify({ options: { teams: ['app/models/team.ts'], 'two-factor': [], 'social-login': [] } }),
+    'app/models/team.ts': 'export class Team {}\n',
+    'routes/web.ts': [
+        "import * as dashboard from 'app/http/handlers/dashboard'",
+        "import * as teams from 'app/http/handlers/teams' // @teams",
+        "import * as social from 'app/http/handlers/auth/social' // @social-login",
+        '',
+    ].join('\n'),
+})
 let server: Server
 let hosts: Environment['hosts']
 let released = true
 
 before(async () => {
     const bytes = readFileSync(archive)
+    const kitBytes = readFileSync(kitArchive)
     // The base application and each kit, as GitHub serves their releases and archives.
     const repository = 'mimarjs/(?:mimar|(?:react|vue|svelte)-starter-kit)'
     server = createServer((request, response) => {
         const latest = new RegExp(`^/(${repository})/releases/latest$`).exec(request.url ?? '')?.[1]
         if (latest !== undefined) {
             response.writeHead(302, { location: released ? `/${latest}/releases/tag/v0.0.1` : `/${latest}/releases` }).end()
-        } else if (new RegExp(`^/${repository}/tar\\.gz/`).test(request.url ?? '')) response.writeHead(200).end(bytes)
-        else response.writeHead(404).end()
+        } else if (new RegExp(`^/${repository}/tar\\.gz/`).test(request.url ?? '')) {
+            response.writeHead(200).end(request.url?.includes('-starter-kit/') ? kitBytes : bytes)
+        } else response.writeHead(404).end()
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -135,6 +149,54 @@ describe('create-mimar', () => {
         assert.ok(svelte.out.includes('› Downloading mimarjs/svelte-starter-kit v0.0.1\n'))
     })
 
+    test("a kit's options: chosen by flags or answers, the rest removed; none without a terminal; none on the base application", async () => {
+        const cwd = temporary()
+        const chosen = await create('shop --starter react --teams --social --no-git --no-install', cwd)
+        assert.equal(chosen.code, 0, chosen.err)
+        assert.ok(chosen.out.includes('› Keeping teams and social login; leaving out two-factor authentication\n'), chosen.out)
+        assert.equal(
+            readFileSync(join(cwd, 'shop', 'routes/web.ts'), 'utf8'),
+            [
+                "import * as dashboard from 'app/http/handlers/dashboard'",
+                "import * as teams from 'app/http/handlers/teams'",
+                "import * as social from 'app/http/handlers/auth/social'",
+                '',
+            ].join('\n'),
+        )
+        assert.ok(existsSync(join(cwd, 'shop', 'app/models/team.ts')))
+        assert.equal(existsSync(join(cwd, 'shop', 'create-mimar.json')), false)
+
+        const plain = await create('plain --starter vue --no-interaction --no-git --no-install', cwd)
+        assert.ok(plain.out.includes('› Leaving out teams, two-factor authentication and social login\n'), plain.out)
+        assert.equal(
+            readFileSync(join(cwd, 'plain', 'routes/web.ts'), 'utf8'),
+            "import * as dashboard from 'app/http/handlers/dashboard'\n",
+        )
+        assert.equal(existsSync(join(cwd, 'plain', 'app/models/team.ts')), false)
+
+        const asked: string[] = []
+        const prompter: Prompter = {
+            ...defaults,
+            confirm: async (question) => (asked.push(question), question.includes('two-factor')),
+        }
+        const answered = await create('answered --starter svelte --teams --no-git --no-install --db sqlite', cwd, {
+            env: { interactive: true, prompter },
+        })
+        assert.equal(answered.code, 0, answered.err)
+        assert.deepEqual(asked, [
+            'Add two-factor authentication with an authenticator app?',
+            'Add social login (GitHub, Google, Microsoft and others)?',
+        ])
+        assert.ok(answered.out.includes('› Keeping teams and two-factor authentication; leaving out social login\n'), answered.out)
+
+        const base = await create('base --teams --two-factor --no-git --no-install', cwd)
+        assert.deepEqual(
+            [base.code, base.err],
+            [1, 'Error: --teams and --two-factor need a starter kit: add --starter react, vue or svelte.\n'],
+        )
+        assert.equal(existsSync(join(cwd, 'base')), false)
+    })
+
     test('the package manager that ran it installs; a database server is set up but migrated only when asked', async () => {
         const cwd = temporary()
         const pnpm = { env: { userAgent: 'pnpm/11.22.0 npm/? node/v26.14.0 linux x64' } }
@@ -233,6 +295,9 @@ describe('create-mimar', () => {
         assert.deepEqual(asked, [
             'Where should the application go?',
             'Which starter kit? none/react/vue/svelte',
+            'Add teams (a personal team for each user, members, invitations)?',
+            'Add two-factor authentication with an authenticator app?',
+            'Add social login (GitHub, Google, Microsoft and others)?',
             'Which database will the application use? sqlite/pgsql/mysql/mariadb',
             'Run the migrations now? The database answered must exist on the server.',
         ])
@@ -241,7 +306,7 @@ describe('create-mimar', () => {
         assert.deepEqual(session.calls, ['npm install', 'node main.ts migrate --no-interaction'])
         const quiet = await create('--no-interaction shop', cwd, { env: { interactive: true, prompter } })
         assert.equal(quiet.code, 0)
-        assert.equal(asked.length, 4, '--no-interaction asks nothing')
+        assert.equal(asked.length, 7, '--no-interaction asks nothing')
         assert.ok(quiet.out.includes('› Downloading mimarjs/mimar v0.0.1\n'), 'and starts from the base application')
     })
 
