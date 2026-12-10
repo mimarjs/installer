@@ -88,6 +88,51 @@ describe('marked lines', () => {
         assert.equal(applyMarkers(env, only(), '.env.example'), lines('SOCIAL=off', 'MAIL_MAILER=log'))
     })
 
+    test('an @else block can be one comment around its lines, for markup', () => {
+        const jsx = lines(
+            '        <>',
+            '            {/* @social-login */}',
+            '            {auth.hasPassword && (',
+            '                <TextField label="Password" name="password" />',
+            '            )}',
+            '            {/* @else */}',
+            '            {/*',
+            '            <TextField label="Password" name="password" />',
+            '            */}',
+            '            {/* @end */}',
+            '        </>',
+        )
+        assert.equal(
+            applyMarkers(jsx, only('social-login'), 'Profile.tsx'),
+            lines(
+                '        <>',
+                '            {auth.hasPassword && (',
+                '                <TextField label="Password" name="password" />',
+                '            )}',
+                '        </>',
+            ),
+        )
+        assert.equal(
+            applyMarkers(jsx, only(), 'Profile.tsx'),
+            lines('        <>', '            <TextField label="Password" name="password" />', '        </>'),
+        )
+        const vue = lines(
+            '<!-- @teams -->',
+            '<TeamSwitcher />',
+            '<!-- @else -->',
+            '<!--',
+            '<span>{{ name }}</span>',
+            '-->',
+            '<!-- @end -->',
+        )
+        assert.equal(applyMarkers(vue, only(), 'AppLayout.vue'), '<span>{{ name }}</span>')
+        assert.equal(applyMarkers(vue, only('teams'), 'AppLayout.vue'), '<TeamSwitcher />')
+        assert.throws(
+            () => applyMarkers(lines('// @teams', 'a', '// @else', '/*', 'b', '// @end'), only(), 'x.ts'),
+            /x\.ts:6: @end inside a comment, before its \*\//,
+        )
+    })
+
     test('JSX, HTML and Markdown comments mark lines as well', () => {
         const page = lines(
             '        <nav>',
@@ -133,7 +178,7 @@ describe('marked lines', () => {
         refused(lines('x', '// @teams', 'y'), 'routes/web.ts:2: @teams has no @end.')
         refused(
             lines('// @teams', 'a', '// @else', 'b', '// @end'),
-            'routes/web.ts:4: a line of an @else block must be commented out with // or #.',
+            'routes/web.ts:4: a line of an @else block must be commented out with // or #, or be inside a comment such as {/* … */}.',
         )
     })
 })

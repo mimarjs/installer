@@ -4,11 +4,15 @@
 //
 //     // @teams                      {/* @teams */}             <!-- @teams -->            # @teams
 //     …lines of the option…          …                          …                          …
-//     // @else                       (an @else block's lines are commented out with // or #, and kept, uncommented,
-//     // …the lines without it…       when the option is left out)
-//     // @end                        {/* @end */}               <!-- @end -->              # @end
+//     // @else                       {/* @else */}              <!-- @else -->             # @else
+//     // …the lines without it…      {/*                        <!--                       # …
+//     // @end                        …the lines without it…     …the lines without it…     # @end
+//                                    */}                        -->
+//                                    {/* @end */}               <!-- @end -->
 //
-// or a single line ends in `// @teams`. The installer removes what was not chosen, then every marker and the manifest,
+// or a single line ends in `// @teams`. An @else block holds the lines without the option, commented out: each with
+// `//` or `#`, or all of them in one comment whose first and last lines are only `{/*` and `*/}`, `/*` and `*/`, or
+// `<!--` and `-->`. They are kept, uncommented, when the option is left out. The installer removes what was not chosen, then every marker and the manifest,
 // so the application holds no trace of them. It knows the options' names, not their files.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
@@ -48,11 +52,15 @@ const markerLine = new RegExp(`^\\s*(?://|#|\\{/\\*|<!--)\\s*@(${names}|else|end
 const trailingMarker = new RegExp(`\\s*//\\s*@(${names})\\s*$`)
 /** What an `@else` block's lines start with, after their indentation, in the repository: `// ` or `# `. */
 const commentedOut = /^(\s*)(?:\/\/|#) ?/
+/** The lines that open and close an `@else` block's comment: `{/*` and `*\/}`, `/*` and `*\/`, `<!--` and `-->`. */
+const wrappers: Readonly<Record<string, string>> = { '{/*': '*/}', '/*': '*/', '<!--': '-->' }
 
 interface Region {
     readonly option: string
     readonly line: number
     inElse: boolean
+    /** Inside an @else block's comment: the line that closes it. */
+    closer: string | null
 }
 
 /** Whether a line closes a block, so a blank line before it would be left dangling. */
@@ -87,8 +95,11 @@ export function applyMarkers(text: string, chosen: ReadonlySet<string>, path: st
                 if (region === undefined || region.inElse) throw new KitOptionsError(`${path}:${index + 1}: @else without an open option.`)
                 region.inElse = true
             } else if (marker === 'end') {
-                if (stack.pop() === undefined) throw new KitOptionsError(`${path}:${index + 1}: @end without an open option.`)
-            } else stack.push({ option: marker, line: index + 1, inElse: false })
+                const region = stack.pop()
+                if (region === undefined) throw new KitOptionsError(`${path}:${index + 1}: @end without an open option.`)
+                if (region.closer !== null)
+                    throw new KitOptionsError(`${path}:${index + 1}: @end inside a comment, before its ${region.closer}.`)
+            } else stack.push({ option: marker, line: index + 1, inElse: false, closer: null })
             removedAt.add(kept.length)
             return
         }
@@ -99,16 +110,36 @@ export function applyMarkers(text: string, chosen: ReadonlySet<string>, path: st
             else removedAt.add(kept.length)
             return
         }
+        const region = stack.at(-1)
+        if (region?.inElse) {
+            // The comment around an @else block's lines.
+            const trimmed = line.trim()
+            if (region.closer === null && wrappers[trimmed] !== undefined) {
+                region.closer = wrappers[trimmed]!
+                removedAt.add(kept.length)
+                return
+            }
+            if (region.closer !== null && trimmed === region.closer) {
+                region.closer = null
+                removedAt.add(kept.length)
+                return
+            }
+        }
         if (!keeping()) {
             removedAt.add(kept.length)
             return
         }
-        const region = stack.at(-1)
         // A kept @else line is the code without the option: it is commented out in the repository.
         if (region?.inElse) {
+            if (region.closer !== null) {
+                kept.push(line)
+                return
+            }
             const match = commentedOut.exec(line)
             if (match === null && line.trim() !== '') {
-                throw new KitOptionsError(`${path}:${index + 1}: a line of an @else block must be commented out with // or #.`)
+                throw new KitOptionsError(
+                    `${path}:${index + 1}: a line of an @else block must be commented out with // or #, or be inside a comment such as {/* … */}.`,
+                )
             }
             kept.push(match === null ? line : `${match[1]}${line.slice(match[0].length)}`)
             return
