@@ -25,14 +25,15 @@ jobs:
         outputs:
             framework: ${{ steps.refs.outputs.framework }}
             mimar: ${{ steps.refs.outputs.mimar }}
+            react: ${{ steps.refs.outputs.react }}
         steps:
             - id: refs
               env:
                   BRANCH: ${{ github.head_ref || github.ref_name }}
               run: |
-                  for repo in framework mimar; do
-                      if git ls-remote --exit-code --heads "https://github.com/mimarjs/$repo" "$BRANCH" > /dev/null; then
-                          echo "$repo=$BRANCH" >> "$GITHUB_OUTPUT"
+                  for pair in framework:framework mimar:mimar react:react-starter-kit; do
+                      if git ls-remote --exit-code --heads "https://github.com/mimarjs/${pair#*:}" "$BRANCH" > /dev/null; then
+                          echo "${pair%%:*}=$BRANCH" >> "$GITHUB_OUTPUT"
                       fi
                   done
 
@@ -57,11 +58,11 @@ jobs:
             - run: pnpm build
             - run: pnpm test
 
-    # An application made by the packed installer, run as each package manager runs a create package, from the starter's
-    # main branch and the framework's main branch packed as npm would publish it. Yarn 1 has no dlx, so it is chosen
-    # with --pm.
+    # An application made by the packed installer, run as each package manager runs a create package, from the main
+    # branch of the base application (or of the React kit) and the framework's main branch packed as npm would publish
+    # it. Yarn 1 has no dlx, so it is chosen with --pm.
     create:
-        name: Create with ${{ matrix.pm }} (${{ matrix.os }})
+        name: Create ${{ matrix.starter }} with ${{ matrix.pm }} (${{ matrix.os }})
         needs: refs
         runs-on: ${{ matrix.os }}
         strategy:
@@ -69,10 +70,33 @@ jobs:
             matrix:
                 os: [ubuntu-latest, macos-latest, windows-latest]
                 pm: [npm, pnpm, yarn, bun]
+                starter: [none]
                 include:
                     - os: ubuntu-latest
                       pm: yarn1
+                      starter: none
+                    - os: ubuntu-latest
+                      pm: npm
+                      starter: react
+                    - os: macos-latest
+                      pm: npm
+                      starter: react
+                    - os: windows-latest
+                      pm: npm
+                      starter: react
         steps:
+            - id: starter
+              env:
+                  MIMAR: ${{ needs.refs.outputs.mimar }}
+                  REACT: ${{ needs.refs.outputs.react }}
+              run: |
+                  if [ "${{ matrix.starter }}" = react ]; then
+                      echo "repository=mimarjs/react-starter-kit" >> "$GITHUB_OUTPUT"
+                      echo "ref=$REACT" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "repository=mimarjs/mimar" >> "$GITHUB_OUTPUT"
+                      echo "ref=$MIMAR" >> "$GITHUB_OUTPUT"
+                  fi
             - uses: actions/checkout@v5
               with:
                   path: installer
@@ -83,8 +107,8 @@ jobs:
                   path: framework
             - uses: actions/checkout@v5
               with:
-                  repository: mimarjs/mimar
-                  ref: ${{ needs.refs.outputs.mimar }}
+                  repository: ${{ steps.starter.outputs.repository }}
+                  ref: ${{ steps.starter.outputs.ref }}
                   path: starter
             - uses: pnpm/action-setup@v4
               with:
@@ -112,7 +136,7 @@ jobs:
               run: |
                   here=$(pwd -W 2>/dev/null || pwd)
                   installer="$here/$(ls create-mimar-*.tgz)"
-                  flags="--from starter.tar.gz --mimar $(ls mimarjs-*.tgz) --no-interaction"
+                  flags="--starter ${{ matrix.starter }} --from starter.tar.gz --mimar $(ls mimarjs-*.tgz) --no-interaction"
                   case "${{ matrix.pm }}" in
                       npm) npm exec --yes --package="$installer" -- create-mimar my-app $flags ;;
                       pnpm) pnpm --package="$installer" dlx create-mimar my-app $flags ;;
@@ -163,11 +187,15 @@ jobs:
                   docker logs app
                   exit 1
 
-    # The real download: the starter's main branch from GitHub.
+    # The real download: the main branch of the base application, then of the React kit, from GitHub.
     github:
-        name: Create from GitHub (main branch)
+        name: Create ${{ matrix.starter }} from GitHub (main branch)
         needs: refs
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                starter: [none, react]
         steps:
             - uses: actions/checkout@v5
               with:
@@ -189,7 +217,7 @@ jobs:
               run: |
                   (cd framework && pnpm install --frozen-lockfile && pnpm build && pnpm pack --pack-destination ..)
                   (cd installer && pnpm install --frozen-lockfile && pnpm build)
-                  node installer/bin/create-mimar.js my-app --dev --mimar "$(ls mimarjs-*.tgz)" --no-git --no-interaction
+                  node installer/bin/create-mimar.js my-app --starter ${{ matrix.starter }} --dev --mimar "$(ls mimarjs-*.tgz)" --no-git --no-interaction
             - name: Test it
               working-directory: my-app
               run: |

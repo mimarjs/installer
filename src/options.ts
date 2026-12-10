@@ -24,13 +24,18 @@ export class UsageError extends Error {
     override readonly name = 'UsageError'
 }
 
+const kits = starters
+    .slice(1)
+    .map((starter) => starter.name)
+    .join(', ')
+
 export const help = `Create a new Mimar application.
 
 Usage: npx create-mimar@latest [folder] [flags]
        npm create mimar@latest [folder] -- [flags]
        pnpm create mimar [folder] [flags]   (also yarn create, bun create)
 
-  --starter <name>     The starter: ${starters.map((starter) => starter.name).join(', ')} (the default)
+  --starter <name>     The starter kit: ${starters[0]!.name} (the base application, the default) or ${kits}
   --db <name>          The database: ${databases.map((database) => database.name).join(', ')} (sqlite is the default)
   --pm <name>          Install with ${packageManagers.join(', ')} (the default is the one running this)
   --no-install         Leave the dependencies uninstalled (and the migrations unrun)
@@ -38,7 +43,7 @@ Usage: npx create-mimar@latest [folder] [flags]
   --no-migrate         Leave the migrations unrun
   --no-git             Make no Git repository
   --no-interaction     Ask nothing: every question takes its default
-  --dev                Start from the starter's main branch instead of its latest release
+  --dev                Start from the starter kit's main branch instead of its latest release
 
 For testing the installer and unreleased versions:
   --from <file>        A starter archive on this machine, as git archive --prefix=mimar/ writes it

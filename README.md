@@ -1,6 +1,6 @@
 # Mimar installer
 
-The installer for [Mimar](https://github.com/mimarjs/framework), published on npm as `create-mimar`. It creates a new application from the latest release of the starter, [mimarjs/mimar](https://github.com/mimarjs/mimar):
+The installer for [Mimar](https://github.com/mimarjs/framework), published on npm as `create-mimar`. It creates a new application from the latest release of the base application, [mimarjs/mimar](https://github.com/mimarjs/mimar), or of a starter kit:
 
 ```bash
 npx create-mimar@latest my-app
@@ -10,10 +10,21 @@ npx create-mimar@latest my-app
 
 > **Status: alpha.** Releases are 0.0.x, like Mimar's, and the installer's flags may change between them.
 
+## Starter kits
+
+The installer asks which starter kit to use, as `laravel new` does:
+
+| Choice           | Repository                                                                | Gives                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `none` (default) | [mimarjs/mimar](https://github.com/mimarjs/mimar)                         | The base application: Inertia, React, Vite and Tailwind CSS with the Welcome and Error pages, no sign-in   |
+| `react`          | [mimarjs/react-starter-kit](https://github.com/mimarjs/react-starter-kit) | The base application plus sign-in, registration, email verification, password reset, a dashboard, settings |
+
+Without a terminal, or with `--no-interaction`, the answer is `none`. Either application takes `mimar install:api` for an API with bearer tokens.
+
 ## What it does
 
-1. Asks for the folder and the database, unless the flags give them.
-2. Downloads the archive of the starter's latest GitHub release and unpacks it into the new folder, which must not exist or must be empty.
+1. Asks for the folder, the starter kit and the database, unless the flags give them.
+2. Downloads the archive of the starter kit's latest GitHub release and unpacks it into the new folder, which must not exist or must be empty.
 3. Writes `.env` from `.env.example`: the application's name (from the folder: `my-app` is `My App`), a new `APP_KEY`, and for PostgreSQL, MySQL or MariaDB a `DATABASE_URL` for a server on this machine. `.env.example` gets the name and the database too.
 4. Installs the dependencies. With Yarn 2 or later the application gets `node_modules` (`nodeLinker: node-modules`).
 5. Runs the migrations: always for SQLite, and for a database server when asked (the database must exist).
@@ -28,18 +39,18 @@ A step that fails on your machine (a package manager that is not installed, a da
 | --------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `--db <name>`               | `sqlite` (the default), `pgsql`, `mysql` or `mariadb`                                                      |
 | `--pm <name>`               | Install with `npm`, `pnpm`, `yarn` or `bun` instead of the package manager that ran the installer          |
-| `--starter <name>`          | The starter: `react`, the only one for now                                                                 |
+| `--starter <name>`          | `none` (the base application, the default) or `react`                                                      |
 | `--no-install`              | Leave the dependencies uninstalled, and so the migrations unrun                                            |
 | `--migrate`, `--no-migrate` | Run the migrations, or not, whatever the database                                                          |
 | `--no-git`                  | Make no Git repository                                                                                     |
 | `--no-interaction`          | Ask nothing: every question takes its default. Without a terminal nothing is asked either.                 |
-| `--dev`                     | Start from the starter's main branch instead of its latest release                                         |
+| `--dev`                     | Start from the starter kit's main branch instead of its latest release                                     |
 | `--from <file>`             | A starter archive on this machine, as `git archive --prefix=mimar/ --output starter.tar.gz HEAD` writes it |
 | `--mimar <spec>`            | The `mimarjs` dependency to install: a version, or a packed framework (`mimarjs-0.0.1.tgz`)                |
 
 Flags follow the folder: `npx create-mimar@latest my-app --db pgsql`. With `npm create` they go after `--`: `npm create mimar@latest my-app -- --db pgsql`.
 
-The installer is versioned on its own, apart from the `mimarjs` package: it only copies the starter, and the application then depends on the version of `mimarjs` that the starter names. Once an application exists, its own `mimar` command does the rest.
+The installer is versioned on its own, apart from the `mimarjs` package: it only copies the starter kit, and the application then depends on the version of `mimarjs` that the starter kit names. Once an application exists, its own `mimar` command does the rest.
 
 ## Developing
 
@@ -51,7 +62,7 @@ pnpm build
 node bin/create-mimar.js my-app --from ../starter.tar.gz --mimar ../mimarjs-0.0.0.tgz
 ```
 
-CI makes an application with each package manager on Linux, macOS and Windows from the starter's and the framework's main branches, then checks, tests and builds it.
+CI makes an application with each package manager on Linux, macOS and Windows from the base application's and the framework's main branches, and one from the React kit's on each system, then checks, tests and builds it.
 
 ## License
 

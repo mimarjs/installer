@@ -28,6 +28,8 @@ describe('flags', () => {
             'shop --starter react --db postgres --pm pnpm --no-git --no-install --no-migrate -n --from a.tar.gz --mimar 0.0.2'.split(' '),
         )
         assert.equal(options.folder, 'shop')
+        assert.equal(options.starter, 'react')
+        assert.equal(parseOptions(['--starter', 'none']).starter, 'none')
         assert.equal(options.database, 'pgsql')
         assert.equal(options.packageManager, 'pnpm')
         assert.deepEqual([options.git, options.install, options.migrate, options.interaction], [false, false, false, false])
@@ -45,7 +47,7 @@ describe('flags', () => {
             )
         refuse('--db oracle', '--db takes sqlite, pgsql, mysql, mariadb, not "oracle".')
         refuse('--pm deno', '--pm takes npm, pnpm, yarn, bun, not "deno".')
-        refuse('--starter vue', '--starter takes react, not "vue".')
+        refuse('--starter vue', '--starter takes none, react, not "vue".')
         refuse('one two', 'Give one folder, not 2: one two.')
         refuse('--migrate --no-migrate', 'Pass --migrate or --no-migrate, not both.')
         refuse('--dev --from a.tar.gz', 'Pass --dev or --from, not both.')
